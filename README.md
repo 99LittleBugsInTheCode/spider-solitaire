@@ -35,4 +35,30 @@
 
 ## 许可证
 
-原项目：MIT © Weronika Kędziora
+本项目采用 [MIT 许可证](./LICENSE)。
+
+Copyright (c) 2026 HayesLee (李海旭)
+
+### 第三方署名
+
+本项目的纸牌规则逻辑参考自开源项目：
+
+- **spider-solitaire-game** — https://github.com/Hobbytowo/spider-solitaire-game
+- Copyright (c) 2018 Weronika Kędziora
+- 采用 MIT 许可证
+
+原项目的完整许可证文本保留于 [source-original/LICENSE](./source-original/LICENSE)。
+
+### 你可以做什么
+
+- ✅ 自由使用、复制、修改、合并、发布、分发
+- ✅ 用于商业目的
+- ✅ 再授权、销售
+
+### 唯一条件
+
+保留上述版权声明与许可声明。
+
+---
+
+**联系作者**：HayesLee ｜ GitHub [@99LittleBugsInTheCode](https://github.com/99LittleBugsInTheCode) ｜ Gitee [@fourelevne](https://gitee.com/fourelevne)

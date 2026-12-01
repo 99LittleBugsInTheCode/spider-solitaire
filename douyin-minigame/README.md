@@ -52,3 +52,29 @@ douyin-minigame/
   - 「规则」：完整玩法说明
   - 「开源」：GitHub / Gitee 开源地址、原项目引用
   - 「声明」：源码引用与免责声明
+
+## 许可证
+
+本项目采用 [MIT 许可证](../LICENSE)。
+
+Copyright (c) 2026 HayesLee (李海旭)
+
+### 第三方署名
+
+纸牌规则逻辑参考自开源项目 [spider-solitaire-game](https://github.com/Hobbytowo/spider-solitaire-game)（Copyright (c) 2018 Weronika Kędziora，MIT 许可证）。
+
+原项目许可证文本保留于 [../source-original/LICENSE](../source-original/LICENSE)。
+
+### 原创部分
+
+本抖音小游戏版本的以下内容为独立开发：
+
+- Canvas 2D 渲染引擎与离屏缓存机制
+- 按需渲染调度（脏标记 + 动画帧回调）
+- 移动端双行牌桌布局算法
+- 触摸交互、命中检测、拖拽跟随
+- 发牌 / 收牌 / 翻牌动画系统
+- 音效管理与音频实例池
+- 难度选择、关于、胜利面板
+- 侧边栏复访场景识别（四端场景值）
+- 安全区适配与本地最高分记录

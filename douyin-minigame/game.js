@@ -1,4 +1,14 @@
-// 蜘蛛纸牌 · 抖音小游戏（性能优化重构版）
+/**
+ * 蜘蛛纸牌 · 抖音小游戏
+ *
+ * Copyright (c) 2026 HayesLee (李海旭)
+ * Released under the MIT License. See LICENSE in the repository root.
+ *
+ * Third-party notice:
+ *   Game logic derived from Hobbytowo/spider-solitaire-game
+ *   Copyright (c) 2018 Weronika Kedziora — MIT License
+ *   https://github.com/Hobbytowo/spider-solitaire-game
+ */
 (function(){
 try {
 const SUITS = ['♠', '♥', '♦', '♣'];
