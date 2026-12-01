@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>蜘蛛纸牌 · Spider Solitaire</title>
+<style>
+  :root{
+    --felt:#0b6e4f;
+    --felt-dark:#074731;
+    --gold:#e8c96a;
+    --card-w:92px;
+    --card-h:130px;
+    --step-up:34px;
+    --step-down:13px;
+    --card-scale:1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",Arial,sans-serif;
+    background:radial-gradient(ellipse at 50% -10%,#14805c 0%,var(--felt) 45%,var(--felt-dark) 100%);
+    min-height:100vh;min-height:100dvh;color:#fff;overflow-x:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none;overscroll-behavior-y:none;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 12px 30px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand h1{font-size:24px;letter-spacing:2px;color:var(--gold);text-shadow:0 2px 6px rgba(0,0,0,.4);}
+  .brand .sub{font-size:12px;opacity:.7;}
+  .info{display:flex;gap:16px;align-items:center;font-size:14px;}
+  .info b{color:var(--gold);font-variant-numeric:tabular-nums;}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center;}
+  button,select{
+    font-family:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:9px 14px;cursor:pointer;
+    transition:background .18s,transform .1s,opacity .18s;backdrop-filter:blur(4px);
+  }
+  button:hover:not(:disabled),select:hover{background:rgba(255,255,255,.22);}
+  button:active:not(:disabled){transform:translateY(1px);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  select{padding:8px 10px;}
+  select option{color:#222;}
+  .btn-main{background:linear-gradient(180deg,#e8c96a,#c9a23c);border-color:#f0d98a;color:#3a2a00;font-weight:700;}
+  .btn-main:hover:not(:disabled){background:linear-gradient(180deg,#f3d97f,#d4ab43);}
+  .btn-icon{padding:9px 12px;min-width:44px;}
+  .spacer{flex:1;}
+  .board-area{position:relative;}
+  .board{
+    display:flex;justify-content:center;gap:8px;align-items:flex-start;
+    transform-origin:top center;min-height:440px;touch-action:pan-y;max-width:100%;margin:0 auto;
+  }
+  .col{position:relative;width:var(--card-w);height:430px;flex:none;}
+  .card{
+    position:absolute;width:var(--card-w);height:var(--card-h);left:0;
+    border-radius:calc(9px * var(--card-scale));box-shadow:0 3px 8px rgba(0,0,0,.35);
+    transition:top .16s ease,box-shadow .15s,transform .12s;cursor:default;touch-action:none;
+  }
+  .card.face{
+    background:linear-gradient(160deg,#fff,#f2f2f2);border:1px solid #cfcfcf;color:#111;
+    padding:calc(6px * var(--card-scale)) calc(7px * var(--card-scale));display:flex;flex-direction:column;justify-content:space-between;
+  }
+  .card.back{
+    background:
+      repeating-linear-gradient(45deg,#1b3f8a 0 6px,#16336f 6px 12px),
+      #16336f;
+    border:2px solid #fff;border-image:linear-gradient(135deg,#fff,#9fb4e0) 1;
+    background-clip:padding-box;
+  }
+  .card.back::after{
+    content:"";position:absolute;inset:calc(5px * var(--card-scale));border:1px solid rgba(255,255,255,.45);border-radius:calc(5px * var(--card-scale));
+  }
+  .card .corner{display:flex;flex-direction:column;align-items:center;line-height:1.05;font-weight:800;gap:calc(1px * var(--card-scale));}
+  .card .corner.bottom{transform:rotate(180deg);align-self:flex-end;}
+  .card .rank{font-size:max(9px, calc(19px * var(--card-scale)));}
+  .rank-red{color:#c62828 !important;}
+  .card .suit{font-size:max(8px, calc(17px * var(--card-scale)));}
+  .card .pip{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    font-size:calc(46px * var(--card-scale));opacity:.9;pointer-events:none;
+  }
+  .red{color:#c62828;} .black{color:#161616;}
+  .card.selectable{cursor:grab;}
+  .card.selected{box-shadow:0 0 0 3px var(--gold),0 6px 14px rgba(0,0,0,.5);z-index:50 !important;}
+  .card.hint{box-shadow:0 0 0 3px #ffe066,0 0 18px #ffe066;animation:pulse 1s infinite;}
+  .drag-layer{position:fixed;left:0;top:0;width:0;height:0;z-index:9000;pointer-events:none;will-change:transform;}
+  .card.drag-lift{position:absolute;margin:0;pointer-events:none;cursor:grabbing;transition:none !important;transform:scale(1.04) !important;box-shadow:0 18px 30px rgba(0,0,0,.55) !important;}
+  body.dragging,body.dragging *{cursor:grabbing !important;}
+  .fly-deal{position:fixed;z-index:9997;pointer-events:none;transform-origin:center center;}
+  .dealing-hidden{visibility:hidden;}
+  @keyframes dealIn{from{opacity:0;transform:translate(90px,-70px) scale(.85)}to{opacity:1;transform:translate(0,0) scale(1)}}
+  .card.dealt{animation:dealIn .34s ease-out;}
+  @keyframes dealIn{from{opacity:0;transform:translate(90px,-70px) scale(.85)}to{opacity:1;transform:translate(0,0) scale(1)}}
+  .card.dealt{animation:dealIn .34s ease-out;}
+  @keyframes flipIn{from{transform:rotateY(90deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
+  .card.flipping{animation:flipIn .4s ease-out;}
+  @keyframes collectFly{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-180px) scale(.7)}}
+  .collect-fly{position:fixed;z-index:9998;pointer-events:none;animation:collectFly .72s ease-out forwards;}
+  @keyframes pulse{50%{box-shadow:0 0 0 5px #fff36b,0 0 26px #fff36b;}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .shake{animation:shake .3s;}
+  .bottom-bar{display:flex;justify-content:center;gap:18px;align-items:center;margin-top:18px;flex-wrap:wrap;}
+  .stock-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .stock-stack{
+    width:var(--card-w);height:var(--card-h);border-radius:9px;position:relative;cursor:pointer;
+    transition:transform .15s;
+  }
+  .stock-stack::before,.stock-stack::after{
+    content:"";position:absolute;inset:0;border-radius:9px;
+    background:repeating-linear-gradient(45deg,#1b3f8a 0 6px,#16336f 6px 12px);
+    border:2px solid #fff;
+  }
+  .stock-stack::after{transform:translate(4px,-4px);opacity:.65;z-index:-1;}
+  .stock-stack.empty{background:rgba(255,255,255,.08);border:2px dashed rgba(255,255,255,.35);cursor:default;}
+  .stock-stack.empty::before,.stock-stack.empty::after{display:none;}
+  .stock-stack.empty .zero{display:flex;align-items:center;justify-content:center;height:100%;font-size:30px;opacity:.5;}
+  .stock-stack:hover:not(.empty){transform:translateY(-3px);}
+  .stock-stack:active:not(.empty){transform:scale(.94);}
+  .stock-label{font-size:12px;opacity:.85;}
+  .toast{
+    position:fixed;left:50%;bottom:24px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);
+    background:rgba(0,0,0,.78);color:#fff;padding:12px 22px;border-radius:10px;
+    font-size:15px;z-index:10000;opacity:0;pointer-events:none;transition:opacity .25s;
+    border:1px solid rgba(255,255,255,.25);
+  }
+  .toast.show{opacity:1;animation:toastIn .25s ease-out;}
+  @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(14px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10001;
+    display:none;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-mask.show{display:flex;}
+  .modal-mask.show .modal{animation:modalPop .35s cubic-bezier(.2,1.25,.4,1);}
+  @keyframes modalPop{from{opacity:0;transform:scale(.82) translateY(18px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .modal{
+    background:#fff;color:#222;border-radius:14px;max-width:560px;width:100%;
+    max-height:86vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.5);
+  }
+  .modal h2{padding:18px 22px;background:linear-gradient(90deg,#0b6e4f,#0a5d43);color:#fff;font-size:20px;}
+  .modal .body{padding:18px 22px;line-height:1.8;font-size:14px;}
+  .modal .body h3{margin-top:14px;color:#0b6e4f;}
+  .modal .body p,.modal .body li{margin:6px 0;}
+  .modal .body ul{padding-left:20px;}
+  .modal .foot{padding:0 22px 20px;text-align:right;}
+  .modal .foot button{background:#0b6e4f;border-color:#0b6e4f;}
+  .win-emoji{text-align:center;font-size:52px;margin:10px 0;}
+  .footnote{text-align:center;font-size:12px;opacity:.6;margin-top:22px;line-height:1.7;}
+  @media(max-width:760px){
+    .wrap{padding:6px 6px 12px;}
+    header{margin-bottom:4px;flex-direction:column;align-items:center;gap:3px;}
+    .brand h1{font-size:17px;}
+    .brand .sub{display:none;}
+    .info{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 4px;width:100%;font-size:11px;text-align:center;}
+    .info span{white-space:nowrap;}
+    .board-area{margin-top:6px;}
+    .board{min-height:0;flex-wrap:wrap;justify-content:center;}
+    .action-dock{
+      position:fixed;left:0;right:0;bottom:0;z-index:500;
+      background:rgba(5,52,38,.96);backdrop-filter:blur(12px);
+      border-top:1px solid rgba(255,255,255,.18);
+      padding:8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+    .controls{gap:6px;justify-content:center;margin-bottom:6px;}
+    .controls label{font-size:12px;display:flex;align-items:center;gap:4px;}
+    .controls button,.controls select{font-size:13px;padding:8px 11px;}
+    .controls .spacer{display:none;}
+    .bottom-bar{margin-top:0;gap:10px;}
+    .stock-wrap{flex-direction:row;gap:8px;}
+    .stock-stack{width:64px;height:46px;}
+    .stock-label{font-size:12px;}
+    .footnote{display:none;}
+  }
+  @media(hover:hover){
+    .card.face.selectable:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.45);}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>蜘蛛纸牌</h1>
+      <span class="sub">Spider Solitaire</span>
+    </div>
+    <div class="info">
+      <span>得分 <b id="score">500</b></span>
+      <span>步数 <b id="moves">0</b></span>
+      <span>时间 <b id="time">00:00</b></span>
+      <span>完成 <b id="foundation">0</b>/8</span>
+    </div>
+  </header>
+
+  <div class="board-area">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="action-dock" id="actionDock">
+  <div class="controls">
+    <label>难度
+      <select id="level">
+        <option value="1">初级 · 1 花色</option>
+        <option value="2">中级 · 2 花色</option>
+        <option value="4">高级 · 4 花色</option>
+      </select>
+    </label>
+    <button class="btn-main" id="newBtn">新游戏</button>
+    <button id="undoBtn">撤销</button>
+    <button id="hintBtn">提示</button>
+    <button id="autoBtn">自动收牌</button>
+    <span class="spacer"></span>
+    <button class="btn-icon" id="soundBtn" title="音效开关">🔊</button>
+    <button class="btn-icon" id="rulesBtn" title="游戏规则">?</button>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="stock-wrap">
+      <div class="stock-stack" id="stock" title="点击发牌"></div>
+      <div class="stock-label" id="stockLabel">剩余 5 组</div>
+    </div>
+  </div>
+  </div>
+
+  <div class="footnote">
+    基于 GitHub 开源项目 <a href="https://github.com/Hobbytowo/spider-solitaire-game" target="_blank" style="color:var(--gold)">Hobbytowo/spider-solitaire-game</a> (MIT) 的游戏逻辑修改增强<br>
+    支持点击选牌与拖拽移牌 · 快捷键：N 新游戏 / U 撤销 / H 提示 / A 自动收牌 / D 发牌
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-mask" id="rulesModal">
+  <div class="modal">
+    <h2>游戏规则</h2>
+    <div class="body">
+      <h3>目标</h3>
+      <p>将同花色的 13 张牌按 K、Q、J、10…A 的顺序叠成一列，即可自动收走。收走全部 8 列即获胜。</p>
+      <h3>玩法</h3>
+      <ul>
+        <li>点击牌面选中，再点击目标牌或空列即可移动；也可以直接拖拽。</li>
+        <li>只能移动正面朝上的牌，且移牌序列必须是连续递减的（花色不限）。</li>
+        <li>可把牌移到比它大 1 点的牌上，或移到空列。</li>
+        <li>当一列上方所有牌被移走，背面朝下的牌会自动翻开。</li>
+        <li>无牌可走时点击右下角牌堆发牌（需所有列都有牌）。</li>
+      </ul>
+      <h3>计分</h3>
+      <p>初始 500 分，每走一步 -1 分，每收走一组同花 +100 分。</p>
+    </div>
+    <div class="foot"><button id="rulesCloseBtn">知道了</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="winModal">
+  <div class="modal">
+    <h2>恭喜获胜！</h2>
+    <div class="body">
+      <div class="win-emoji">🎉🕷️🎉</div>
+      <p style="text-align:center;font-size:16px" id="winInfo"></p>
+    </div>
+    <div class="foot"><button id="winNewBtn">再来一局</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SUITS=["♠","♥","♦","♣"];
+  var RANKS=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+  var $=function(id){return document.getElementById(id);};
+  var board=$("board"),toastEl=$("toast");
+  var state=null,undoStack=[],selected=null,drag=null,soundOn=true,timer=null,started=false,suppressClick=false;
+
+  function toast(msg){
+    toastEl.textContent=msg;toastEl.classList.add("show");
+    clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.classList.remove("show");},1800);
+  }
+  function flagCard(c,key,ms){c[key]=true;setTimeout(function(){c[key]=false;},ms||440);}
+  function beep(freq,dur,type){
+    if(!soundOn)return;
+    try{
+      var C=window.AudioContext||window.webkitAudioContext;
+      if(!C)return;
+      beep.ctx=beep.ctx||new C();
+      var o=beep.ctx.createOscillator(),g=beep.ctx.createGain();
+      o.type=type||"sine";o.frequency.value=freq;
+      g.gain.setValueAtTime(.08,beep.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001,beep.ctx.currentTime+(dur||.1));
+      o.connect(g);g.connect(beep.ctx.destination);o.start();o.stop(beep.ctx.currentTime+(dur||.1));
+    }catch(e){}
+  }
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
+    return a;
+  }
+  function makeDeck(level){
+    var suits=level===1?[0]:level===2?[0,1]:[0,1,2,3];
+    var copies=8/suits.length,deck=[],id=0;
+    for(var s=0;s<suits.length;s++)for(var c=0;c<copies;c++)for(var r=0;r<13;r++){
+      deck.push({id:id++,rank:r,suit:suits[s],faceUp:false,col:-1});
+    }
+    return shuffle(deck);
+  }
+  function snapshot(){
+    return {
+      cols:state.cols.map(function(col){return col.map(function(c){return Object.assign({},c);});}),
+      stock:state.stock.map(function(c){return Object.assign({},c);}),
+      score:state.score,moves:state.moves,foundation:state.foundation
+    };
+  }
+  function pushUndo(){undoStack.push(snapshot());if(undoStack.length>200)undoStack.shift();updateUI();}
+
+  function newGame(){
+    var level=parseInt($("level").value,10);
+    var deck=makeDeck(level);
+    state={level:level,cols:[],stock:[],score:500,moves:0,foundation:0,startTime:Date.now(),elapsed:0,won:false};
+    for(var i=0;i<10;i++)state.cols.push([]);
+    var idx=0;
+    for(var i=0;i<4;i++)for(var k=0;k<6;k++){var c=deck[idx++];c.col=i;state.cols[i].push(c);}
+    for(var i=4;i<10;i++)for(var k=0;k<5;k++){var c=deck[idx++];c.col=i;state.cols[i].push(c);}
+    for(var i=0;i<10;i++){
+      var col=state.cols[i];col[col.length-1].faceUp=true;
+    }
+    state.stock=deck.slice(idx);
+    state.stock.forEach(function(c){c.col=-1;});
+    undoStack=[];selected=null;drag=null;started=true;
+    clearInterval(timer);timer=setInterval(updateTime,1000);
+    fitBoard();render();updateUI();
+    $("stock").classList.remove("empty");
+  }
+
+  function updateTime(){
+    if(!state||state.won)return;
+    state.elapsed=Math.floor((Date.now()-state.startTime)/1000);
+    var m=Math.floor(state.elapsed/60),s=state.elapsed%60;
+    $("time").textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+  }
+
+  function cardEl(c,colIndex,index){
+    var el=document.createElement("div");
+    el.className="card "+(c.faceUp?"face":"back");
+    el.dataset.col=colIndex;el.dataset.index=index;
+    if(c.faceUp){
+      var color=(c.suit===1||c.suit===2)?"red":"black";
+      var rankRed=(c.rank===0||c.rank>=10)?" rank-red":"";
+      var sym=SUITS[c.suit],rk=RANKS[c.rank];
+      if(c.flip)el.classList.add("flipping");
+      if(c.dealt)el.classList.add("dealt");
+      el.innerHTML=
+        "<div class='corner "+color+"'><span class='rank"+rankRed+"'>"+rk+"</span><span class='suit'>"+sym+"</span></div>"+
+        "<div class='pip "+color+"'>"+sym+"</div>"+
+        "<div class='corner bottom "+color+"'><span class='rank"+rankRed+"'>"+rk+"</span><span class='suit'>"+sym+"</span></div>";
+    }
+    return el;
+  }
+
+  function stepFor(c){
+    return c.faceUp?parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--step-up"))||34:
+                     parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--step-down"))||13;
+  }
+
+  function fitBoard(){
+    var mobile=window.innerWidth<=760;
+    var area=document.querySelector(".board-area");
+    var avail=area?area.clientWidth:(window.innerWidth-12);
+    avail=Math.max(250,avail-6);
+    var per=mobile?5:10;
+    var gap=mobile?4:(avail<900?4:8);
+    var w=Math.floor((avail-gap*(per-1))/per);
+    w=Math.max(30,Math.min(92,w));
+    var h=Math.round(w*130/92);
+    var su=mobile?Math.max(15,Math.round(w*0.22)):Math.max(9,Math.round(w*34/92));
+    var sd=mobile?Math.max(5,Math.round(w*0.09)):Math.max(4,Math.round(w*13/92));
+    var r=document.documentElement.style;
+    r.setProperty("--card-w",w+"px");
+    r.setProperty("--card-h",h+"px");
+    r.setProperty("--step-up",su+"px");
+    r.setProperty("--step-down",sd+"px");
+    r.setProperty("--card-scale",(w/92).toFixed(4));
+    if(board){
+      board.style.width=(w*per+gap*(per-1))+"px";
+      board.style.gap=gap+"px";
+      if(mobile)board.style.rowGap="14px";
+    }
+    var dock=document.getElementById("actionDock");
+    var wrapEl=document.querySelector(".wrap");
+    if(mobile&&dock&&wrapEl){wrapEl.style.paddingBottom=(dock.offsetHeight+16)+"px";}
+    else if(wrapEl){wrapEl.style.paddingBottom="";}
+  }
+
+  function render(){
+    var _sy=window.pageYOffset||document.documentElement.scrollTop||0;
+    var _keepH=board.offsetHeight;
+    board.innerHTML="";
+    if(_keepH>0)board.style.minHeight=_keepH+"px";
+    var colWidth=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-w"))||92;
+    var cardH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-h"))||130;
+    var scale=1;
+    if(window.innerWidth<760)scale=1;
+    state.cols.forEach(function(col,ci){
+      var wrap=document.createElement("div");wrap.className="col";
+      var y=0;
+      col.forEach(function(c,i){
+        var el=cardEl(c,ci,i);
+        el.style.top=y+"px";
+        if(c.dealing)el.classList.add("dealing-hidden");
+        if(c.faceUp && isSelectable(ci,i))el.classList.add("selectable");
+        if(selected&&selected.col===ci&&c.selected)el.classList.add("selected");
+        el.addEventListener("pointerdown",onPointerDown);
+        el.addEventListener("click",function(e){onClick(c,ci,i,e);});
+        wrap.appendChild(el);
+        y+=stepFor(c);
+      });
+      wrap.dataset.col=ci;
+      wrap.addEventListener("click",function(e){
+        if(e.target===wrap&&selected){tryMove(selected.col,selected.cardIndex,ci);}
+      });
+      board.appendChild(wrap);
+    });
+    var maxH=0;
+    state.cols.forEach(function(col){
+      var h=0;col.forEach(function(c){h+=stepFor(c);});h+=cardH;if(h>maxH)maxH=h;
+    });
+    document.querySelectorAll(".col").forEach(function(c){c.style.height=(maxH+6)+"px";});
+    var stock=$("stock");
+    if(state.stock.length===0){stock.classList.add("empty");stock.innerHTML="<div class='zero'>✓</div>";}
+    else{stock.classList.remove("empty");stock.innerHTML="";}
+    $("stockLabel").textContent="剩余 "+Math.ceil(state.stock.length/10)+" 组";
+    $("undoBtn").disabled=undoStack.length===0;
+    $("autoBtn").disabled=!allFaceUp();
+    window.scrollTo(0,_sy);
+    (function(sy){requestAnimationFrame(function(){board.style.minHeight="";window.scrollTo(0,sy);});})(_sy);
+  }
+
+  function isSelectable(ci,i){
+    var col=state.cols[ci],c=col[i];
+    if(!c||!c.faceUp)return false;
+    for(var k=i;k<col.length;k++){
+      if(!col[k].faceUp)return false;
+      if(k>i && col[k-1].rank!==col[k].rank+1)return false;
+    }
+    return true;
+  }
+
+  function onClick(c,ci,i,e){
+    if(drag&&drag.moved)return;if(suppressClick){suppressClick=false;return;}
+    if(!c.faceUp){
+      if(selected)clearSelection();else toast("这张牌还未翻开");
+      return;
+    }
+    if(selected){
+      var sel=selected;
+      if(sel.col===ci&&sel.cardIndex===i){clearSelection();return;}
+      tryMove(sel.col,sel.cardIndex,ci);
+      return;
+    }
+    if(!isSelectable(ci,i)){toast("这组牌不能移动（需连续递减且正面朝上）");return;}
+    selectCards(ci,i);
+  }
+
+  function selectCards(ci,i){
+    var col=state.cols[ci];
+    for(var k=i;k<col.length;k++)col[k].selected=true;
+    selected={col:ci,cardIndex:i};
+    beep(520,.05,"triangle");
+    render();
+  }
+  function clearSelection(){
+    if(!selected)return;
+    state.cols[selected.col].forEach(function(c){c.selected=false;});
+    selected=null;render();
+  }
+
+  function onPointerDown(e){
+    if(e.button!==undefined&&e.button!==0)return;
+    var col=parseInt(this.dataset.col,10),idx=parseInt(this.dataset.index,10);
+    var c=state.cols[col][idx];
+    if(!c||!c.faceUp||!isSelectable(col,idx))return;
+    var colEl=this.parentNode;
+    var els=[];for(var k=idx;k<colEl.children.length;k++)els.push(colEl.children[k]);
+    drag={col:col,index:idx,startX:e.clientX,startY:e.clientY,moved:false,els:els,layer:null};
+    var move=function(ev){
+      if(!drag)return;
+      var dx=ev.clientX-drag.startX,dy=ev.clientY-drag.startY;
+      if(!drag.moved&&Math.abs(dx)+Math.abs(dy)>6){
+        drag.moved=true;
+        suppressClick=true;setTimeout(function(){suppressClick=false;},120);
+        if(selected){state.cols[selected.col].forEach(function(cc){cc.selected=false;});selected=null;}
+        document.body.classList.add("dragging");
+        var layer=document.createElement("div");
+        layer.className="drag-layer";
+        document.body.appendChild(layer);
+        drag.layer=layer;
+        drag.els.forEach(function(el,n){
+          var r=el.getBoundingClientRect();
+          layer.appendChild(el);
+          el.classList.add("drag-lift");
+          el.style.left=r.left+"px";el.style.top=r.top+"px";
+          el.style.width=r.width+"px";el.style.height=r.height+"px";
+          el.style.zIndex=(n+1)+"";
+        });
+      }
+      if(drag.moved&&drag.layer){
+        drag.layer.style.transform="translate3d("+dx+"px,"+dy+"px,0)";
+        if(ev.cancelable)ev.preventDefault();
+      }
+    };
+    var finish=function(ev,cancelled){
+      document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up);
+      document.removeEventListener("pointercancel",cancel);
+      if(!drag)return;
+      var d=drag;drag=null;
+      document.body.classList.remove("dragging");
+      if(d.layer&&d.layer.parentNode)d.layer.parentNode.removeChild(d.layer);
+      if(d.moved){
+        var didMove=false;
+        if(!cancelled&&ev){
+          var target=document.elementFromPoint(ev.clientX,ev.clientY);
+          var colEl=target&&target.closest?target.closest(".col"):null;
+          if(colEl){
+            var tc=parseInt(colEl.dataset.col,10);
+            if(tc!==d.col)didMove=tryMove(d.col,d.index,tc);
+          }
+        }
+        if(!didMove)render();
+      }
+    };
+    var up=function(ev){finish(ev,false);};
+    var cancel=function(ev){finish(ev,true);};
+    document.addEventListener("pointermove",move,{passive:false});
+    document.addEventListener("pointerup",up);
+    document.addEventListener("pointercancel",cancel);
+  }
+
+  function tryMove(fromCol,cardIndex,toCol){
+    if(fromCol===toCol)return false;
+    var from=state.cols[fromCol],to=state.cols[toCol];
+    if(!from||!to)return false;
+    if(!isSelectable(fromCol,cardIndex)){toast("无效的牌组");return false;}
+    var moving=from.slice(cardIndex);
+    if(to.length===0){
+      // empty column accepts anything
+    }else{
+      var top=to[to.length-1];
+      if(top.rank!==moving[0].rank+1){toast("只能放到比它大 1 点的牌上");return false;}
+    }
+    pushUndo();
+    clearSelection();
+    from.splice(cardIndex);
+    moving.forEach(function(c){c.col=toCol;c.selected=false;});
+    to.push.apply(to,moving);
+    if(from.length>0&&!from[from.length-1].faceUp){
+      from[from.length-1].faceUp=true;flagCard(from[from.length-1],"flip");beep(680,.08,"triangle");
+    }
+    state.moves++;state.score=Math.max(0,state.score-1);
+    checkComplete(toCol);
+    beep(360,.06,"sine");
+    render();updateUI();
+    return true;
+  }
+
+  function animateCollect(removed,ci){
+    var colEl=board.querySelectorAll(".col")[ci];
+    if(!colEl)return;
+    var r=colEl.getBoundingClientRect();
+    var wrap=document.createElement("div");
+    wrap.className="collect-fly";
+    wrap.style.left=r.left+"px";wrap.style.top=r.top+"px";
+    removed.forEach(function(c,n){
+      var el=cardEl(c,ci,n);
+      el.style.position="absolute";el.style.top=(n*6)+"px";el.style.left="0";
+      wrap.appendChild(el);
+    });
+    document.body.appendChild(wrap);
+    setTimeout(function(){if(wrap.parentNode)wrap.parentNode.removeChild(wrap);},760);
+  }
+
+  function checkComplete(ci){
+    var col=state.cols[ci];
+    if(col.length<13)return;
+    var start=col.length-13;
+    for(var i=0;i<13;i++){
+      var c=col[start+i];
+      if(!c.faceUp||c.rank!==12-i||c.suit!==col[start].suit)return;
+    }
+    var removed=col.slice(start,13);animateCollect(removed,ci);col.splice(start,13);
+    state.foundation++;state.score+=100;
+    beep(880,.18,"triangle");setTimeout(function(){beep(1100,.2,"triangle");},120);
+    if(col.length>0&&!col[col.length-1].faceUp){col[col.length-1].faceUp=true;flagCard(col[col.length-1],"flip");}
+    if(col.length===0){/* empty column */}
+    if(state.foundation>=8)win();
+    else toast("收走一组 "+SUITS[col[start]?col[start].suit:0]+" ！+100 分");
+  }
+
+  function dealCards(){
+    if(!state||state.won)return;
+    if(state.stock.length<10){toast("没有可发的牌了");return;}
+    if(state.cols.some(function(c){return c.length===0;})){
+      toast("发牌前每列都必须有牌");board.classList.add("shake");
+      setTimeout(function(){board.classList.remove("shake");},320);return;
+    }
+    pushUndo();clearSelection();
+    var stockRect=$("stock").getBoundingClientRect();
+    var cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-w"))||92;
+    var ch=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-h"))||130;
+    var dealt=[];
+    for(var i=0;i<10;i++){
+      var c=state.stock.pop();c.col=i;c.faceUp=true;c.selected=false;c.dealing=true;
+      state.cols[i].push(c);dealt.push(c);
+    }
+    state.moves++;state.score=Math.max(0,state.score-1);
+    beep(240,.1,"square");
+    render();updateUI();
+    var colEls=board.querySelectorAll(".col");
+    dealt.forEach(function(c,i){
+      var idx=state.cols[i].length-1;
+      var targetEl=colEls[i]&&colEls[i].children[idx];
+      if(!targetEl){c.dealing=false;return;}
+      var tr=targetEl.getBoundingClientRect();
+      var fly=cardEl(c,i,idx);fly.className+=" fly-deal";
+      fly.style.left=stockRect.left+"px";fly.style.top=stockRect.top+"px";
+      fly.style.width=cw+"px";fly.style.height=ch+"px";
+      fly.style.opacity="0";fly.style.transform="translate(0,0) scale(.55) rotate(-8deg)";
+      fly.style.transition="transform .46s cubic-bezier(.18,.85,.28,1),opacity .28s ease";
+      document.body.appendChild(fly);
+      setTimeout(function(){
+        fly.style.opacity="1";
+        fly.style.transform="translate("+(tr.left-stockRect.left)+"px,"+(tr.top-stockRect.top)+"px) scale(1) rotate(0)";
+        beep(300+i*18,.05,"triangle");
+      },i*55+20);
+      setTimeout(function(){
+        if(fly.parentNode)fly.parentNode.removeChild(fly);
+        c.dealing=false;targetEl.classList.remove("dealing-hidden");
+      },i*55+520);
+    });
+    setTimeout(function(){
+      for(var i=0;i<10;i++)checkComplete(i);
+      render();updateUI();
+    },1070);
+  }
+
+  function allFaceUp(){
+    if(!state)return false;
+    return state.cols.every(function(col){return col.every(function(c){return c.faceUp;});});
+  }
+
+  function autoComplete(){
+    if(!allFaceUp()){toast("还有背面朝下的牌，无法自动收牌");return;}
+    pushUndo();clearSelection();
+    var progressed=true;
+    while(progressed){
+      progressed=false;
+      for(var i=0;i<10;i++){
+        var col=state.cols[i];
+        if(col.length>=13){
+          var s=col.length-13,ok=true;
+          for(var k=0;k<13;k++){var c=col[s+k];if(c.rank!==12-k||c.suit!==col[s].suit){ok=false;break;}}
+          if(ok){var rm=col.slice(s,13);animateCollect(rm,i);col.splice(s,13);state.foundation++;state.score+=100;progressed=true;}
+        }
+      }
+    }
+    render();updateUI();
+    if(state.foundation>=8)win();
+    else toast("已收走可自动完成的牌组，剩余牌需手动整理");
+  }
+
+  function findHint(){
+    for(var i=0;i<10;i++){
+      for(var j=0;j<state.cols[i].length;j++){
+        if(!isSelectable(i,j))continue;
+        var moving=state.cols[i].slice(j);
+        for(var t=0;t<10;t++){
+          if(t===i)continue;
+          var to=state.cols[t];
+          if(to.length===0&&moving[0].rank!==12&&j>0)continue;
+          if(to.length>0&&to[to.length-1].rank===moving[0].rank+1){
+            return {from:i,index:j,to:t};
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function hint(){
+    if(!state||state.won)return;
+    clearSelection();
+    var h=findHint();
+    if(!h){toast("没有可走的棋步，试试发牌");return;}
+    var els=board.querySelectorAll(".col");
+    var src=els[h.from].children[h.index],dst=els[h.to].children[els[h.to].children.length-1];
+    if(src)src.classList.add("hint");
+    if(dst)dst.classList.add("hint");
+    beep(700,.1,"triangle");
+    setTimeout(function(){if(src)src.classList.remove("hint");if(dst)dst.classList.remove("hint");},2200);
+  }
+
+  function undo(){
+    if(!undoStack.length){toast("没有可撤销的操作");return;}
+    var s=undoStack.pop();
+    state.cols=s.cols;state.stock=s.stock;state.score=s.score;state.moves=s.moves;state.foundation=s.foundation;
+    selected=null;drag=null;render();updateUI();
+    beep(300,.08,"sine");
+  }
+
+  function updateUI(){
+    if(!state)return;
+    $("score").textContent=state.score;
+    $("moves").textContent=state.moves;
+    $("foundation").textContent=state.foundation;
+    $("stockLabel").textContent="剩余 "+Math.ceil(state.stock.length/10)+" 组";
+    $("undoBtn").disabled=undoStack.length===0;
+    $("autoBtn").disabled=!allFaceUp();
+  }
+
+  function win(){
+    state.won=true;clearInterval(timer);
+    var levelName={1:"初级",2:"中级",4:"高级"}[state.level];
+    var key="spider_best_"+state.level;
+    var best=parseInt(localStorage.getItem(key)||"0",10);
+    if(state.score>best){best=state.score;localStorage.setItem(key,String(best));}
+    $("winInfo").innerHTML="难度："+levelName+"<br>得分：<b>"+state.score+"</b>（最高 "+best+"）<br>步数："+state.moves+" · 用时："+$("time").textContent;
+    $("winModal").classList.add("show");
+    beep(660,.2,"triangle");setTimeout(function(){beep(880,.2,"triangle");},180);setTimeout(function(){beep(1100,.35,"triangle");},360);
+  }
+
+  function closeModal(id){$(id).classList.remove("show");}
+  window.closeModal=closeModal;
+
+  $("newBtn").onclick=newGame;
+  $("undoBtn").onclick=undo;
+  $("hintBtn").onclick=hint;
+  $("autoBtn").onclick=autoComplete;
+  $("stock").onclick=dealCards;
+  $("rulesBtn").onclick=function(){$("rulesModal").classList.add("show");};
+  $("rulesCloseBtn").onclick=function(){closeModal("rulesModal");};
+  $("winNewBtn").onclick=function(){closeModal("winModal");newGame();};
+  $("rulesModal").onclick=function(e){if(e.target===this)closeModal("rulesModal");};
+  $("winModal").onclick=function(e){if(e.target===this)closeModal("winModal");};
+  $("soundBtn").onclick=function(){
+    soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔊":"🔇";
+    if(soundOn)beep(600,.08,"triangle");
+  };
+  $("level").onchange=newGame;
+  document.addEventListener("keydown",function(e){
+    if(e.target&&["INPUT","SELECT","TEXTAREA"].indexOf(e.target.tagName)>=0)return;
+    var k=e.key.toLowerCase();
+    if(k==="n")newGame();
+    else if(k==="u")undo();
+    else if(k==="h")hint();
+    else if(k==="a")autoComplete();
+    else if(k==="d")dealCards();
+    else if(k==="escape"){closeModal("rulesModal");closeModal("winModal");clearSelection();}
+  });
+  window.addEventListener("resize",function(){if(state){fitBoard();render();}});
+  window.addEventListener("orientationchange",function(){setTimeout(function(){if(state){fitBoard();render();}},200);});
+  newGame();
+})();
+</script>
+</body>
+</html>
